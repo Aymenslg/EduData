@@ -1,0 +1,16 @@
+.env
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.idea/
+*.pyc
+# Generated outputs
+/output/
+
+# Local runtime data
+/data/
+*.log
+
+# Temporary directory
+tmp/

@@ -1,0 +1,13 @@
+﻿cours_id,nom_cours,departement_id
+C001,Python,D01
+C002,Bases de données,D02
+C003,Statistiques,D03
+C004,Réseaux,D04
+C005,IA,D05
+C006,Web,D01
+C007,Cloud,D02
+C008,Sécurité,D03
+C009,Mathématiques,D04
+C010,Gestion,D05
+C011,Big Data,D01
+C012,UX,D02
