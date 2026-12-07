@@ -5,9 +5,9 @@ Plateforme locale qui permet à un directeur de questionner des données éducat
 ## Architecture
 
 ```text
-app.py → front/ (interface Streamlit) → front/api_client.py → backend/api.py
-                  │                                              │
-                  └──────────────────────────────────────→ backend/orchestrator.py
+Vite (`front/`) → FastAPI (`backend/api.py`) → endpoints `/api/...`
+                               │                    │
+                               └─────────────→ backend/orchestrator.py
                                                                   │
                                             ia/ (plan JSON/Ollama) ──┤
                                             backend/query_engine.py ─┘
@@ -15,13 +15,15 @@ app.py → front/ (interface Streamlit) → front/api_client.py → backend/api.
                                   connecteurs SQLite / MongoDB / Neo4j / fichiers
 ```
 
-Le modèle ne reçoit ni URI de connexion ni valeurs de données. Il propose un plan limité (objets, colonnes, filtres, jointures, agrégats). Le backend le valide et construit les lectures lui-même ; aucun SQL/Cypher libre produit par le modèle n'est exécuté. `front/` contient l'interface et son client API ; `backend/` contient les API, connecteurs et traitements ; `ia/` contient la planification et le client Ollama.
+Le modèle ne reçoit ni URI de connexion ni valeurs de données. Il propose un plan limité (objets, colonnes, filtres, jointures, agrégats). Le backend le valide et construit les lectures lui-même ; aucun SQL/Cypher libre produit par le modèle n'est exécuté. `front/` contient l'interface web développée par Vite ; `backend/` contient les API, connecteurs et traitements ; `ia/` contient la planification et le client Ollama.
 
 ## Structure pédagogique
 
 ```text
-app.py                 Point d'entrée Streamlit
-front/                 Ce que l'utilisateur voit et manipule
+app.py                 Point d'entrée ASGI pour FastAPI/Uvicorn
+front/                 Interface web HTML/CSS/JavaScript, servie en dev par Vite
+vite.config.js         Configuration du serveur frontend Vite
+package.json           Commandes de développement frontend/backend
 ia/                    Compréhension de la question et génération du plan JSON
 backend/               API, orchestration, validations, connecteurs et calculs
 config.py              Configuration locale chargée depuis .env
@@ -39,11 +41,11 @@ Chaque dossier principal contient un README qui décrit ses fonctions et son par
 - **MongoDB** : découverte de collections et champs échantillonnés ; lectures `find` avec filtres validés.
 - **Neo4j** : découverte de labels, propriétés et relations ; lecture de nœuds ou d'une relation directe entre deux labels, en session read-only.
 - **CSV, Excel, JSON** : fichiers téléversés ; toutes les feuilles Excel peuvent être sélectionnées.
-- Les résultats sont assemblés avec des clés de jointure que le plan doit nommer explicitement. Les indicateurs sont calculés avec pandas et les graphiques sont produits avec Plotly dans le front.
+- Les résultats sont assemblés avec des clés de jointure que le plan doit nommer explicitement. Les indicateurs sont calculés avec pandas et les graphiques sont rendus dans le navigateur à partir des lignes calculées.
 
 ## Installation Windows / PowerShell
 
-Prérequis : Python 3.12 et Ollama local avec le modèle `qwen2.5:1.5b`.
+Prérequis : Python 3.12, Node.js et Ollama local avec le modèle `qwen2.5:1.5b`.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -51,6 +53,7 @@ py -3.12 -m venv .venv
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 Copy-Item .env.example .env
+npm install
 ollama pull qwen2.5:1.5b
 ```
 
@@ -58,21 +61,14 @@ Dans `.env`, configure si nécessaire `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `UPLOAD
 
 ## Démarrage
 
-Terminal 1 — API :
+Démarre le backend FastAPI et le frontend Vite ensemble :
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-python -m uvicorn backend.api:app --host 127.0.0.1 --port 8000 --reload
+npm run dev
 ```
 
-Terminal 2 — interface :
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8501
-```
-
-Ouvre `http://localhost:8501`. Swagger est à `http://127.0.0.1:8000/docs`. Ces commandes utilisent le runtime Python disponible sur le poste actuel, car le lanceur `.venv` pointe vers une installation Python absente. Sur un autre poste, crée un environnement virtuel avec Python 3.12 comme indiqué dans la section Installation.
+Ouvre `http://127.0.0.1:5173`. Swagger est à `http://127.0.0.1:8000/docs`. `VITE_API_URL` dans `.env` indique l'adresse du backend.
 
 ## Premier test avec le jeu fourni
 
@@ -90,7 +86,7 @@ Pour MongoDB, l'URI doit préciser une base, par exemple `mongodb://127.0.0.1:27
 
 ## Fonctionnalités API
 
-- `GET /api/health`, `GET /api/models/status`
+- `GET /health` (alias compatible : `GET /api/health`), `GET /api/models/status`
 - `GET /api/sources`, `POST /api/sources`, `DELETE /api/sources/{source_id}`
 - `POST /api/sources/{source_id}/test`, `GET /api/sources/{source_id}/schema`
 - `POST /api/files/upload`, `GET /api/files`, `GET /api/files/{file_id}/schema`

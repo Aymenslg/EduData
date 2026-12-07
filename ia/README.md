@@ -17,6 +17,6 @@ Elle repère les opérations, objets, colonnes, filtres, jointures et mesures ut
 - Elle ne se connecte pas aux bases et ne lit pas les lignes directement.
 - Elle ne reçoit pas les URI de connexion, chemins locaux ou valeurs des enregistrements dans le prompt de planification.
 - Elle ne produit pas de SQL/Cypher libre qui serait exécuté tel quel.
-- Elle ne dessine pas d'images génératives. Les graphiques analytiques sont créés par `front/` avec Plotly à partir des vrais résultats.
+- Elle ne dessine pas d'images génératives. Les graphiques analytiques sont rendus par `front/` à partir des lignes calculées par le backend.
 
 Le plan proposé doit être validé et exécuté par `backend/` avant d'être affiché.

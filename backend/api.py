@@ -5,6 +5,9 @@ import sqlite3
 from uuid import uuid4
 
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from config import APP_NAME, UPLOAD_DIR, MAX_UPLOAD_MB
@@ -15,8 +18,23 @@ from backend.ingestion.tabular_processor import load_table
 from backend.processing.statistical_analyzer import analyze_dataframe
 
 app = FastAPI(title=APP_NAME, version="0.1.0")
+FRONT_DIR = Path(__file__).resolve().parent.parent / "front"
 registry = SourceRegistry()
 orchestrator = Orchestrator(registry=registry)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.mount("/assets", StaticFiles(directory=FRONT_DIR / "assets"), name="assets")
+
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse(FRONT_DIR / "index.html")
 
 class SourceIn(BaseModel):
     name: str = Field(min_length=1, max_length=100)
@@ -28,6 +46,7 @@ class QueryIn(BaseModel):
     source_ids: list[str] = Field(default_factory=list)
     file_ids: list[str] = Field(default_factory=list)
 
+@app.get("/health")
 @app.get("/api/health")
 def health():
     return {"status": "ok", "app": APP_NAME}

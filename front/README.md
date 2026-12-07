@@ -1,23 +1,10 @@
-# Front - interface utilisateur
+# Front — interface web
 
-Le dossier `front/` contient ce que l'utilisateur voit dans le navigateur.
+Le dossier `front/` contient l'interface HTML, CSS et JavaScript servie par FastAPI depuis la même origine que l'API.
 
-## Fichiers
+- `index.html` fournit la structure de la page et la navigation.
+- `assets/styles.css` définit le thème sombre et la mise en page responsive.
+- `assets/app.js` appelle les routes `/api/...` pour l'assistant, les sources, les fichiers, les visualisations et l'état du système.
+- `assets/edudata-circle-icon.png` fournit le favicon ; la version recadrée et transparente du logo s'affiche dans l'en-tête.
 
-- `home.py` construit les onglets Assistant, Sources, Fichiers et État du système.
-- `api_client.py` envoie les requêtes HTTP à l'API du backend.
-- `__init__.py` permet d'importer le front comme un module Python.
-- `app.py`, à la racine du projet, démarre Streamlit et appelle `render_home()`.
-
-## Parcours d'une action
-
-1. L'utilisateur saisit une question ou choisit une source/fichier dans `home.py`.
-2. `api_client.py` appelle une route `/api/...`.
-3. Le backend répond avec les sources, lignes calculées, avertissements ou erreurs.
-4. `home.py` affiche les résultats ; Plotly construit le graphique à partir des lignes renvoyées.
-
-Le front ne se connecte pas directement aux bases de données et n'exécute pas les calculs analytiques.
-
-## Démarrer
-
-Depuis la racine du projet : `python -m streamlit run app.py`.
+Le navigateur ne se connecte jamais directement aux bases de données. Pour lancer l'interface et l'API ensemble depuis la racine : `python -m uvicorn app:app --host 127.0.0.1 --port 8000 --reload`, puis ouvrir `http://127.0.0.1:8000`.

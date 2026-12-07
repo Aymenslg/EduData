@@ -19,8 +19,8 @@ Tout le contenu est généré artificiellement avec une graine fixe. Il ne conti
 - `CSV/qualite_donnees_cas_limites.csv` : valeurs manquantes, doublons et valeurs hors plage intentionnels.
 
 ## Parcours de test de l'application
-1. Démarre l'API et Streamlit selon le README du projet.
-2. Dans Streamlit, importe `CSV/synthese_etudiants.csv` puis consulte la liste des fichiers.
+1. Démarre l'API et l'interface web selon le README du projet.
+2. Dans l'interface web, ouvre **Fichiers**, importe `CSV/synthese_etudiants.csv`, puis lance l'analyse dans **Visualisation**.
 3. Dans Swagger (`http://127.0.0.1:8000/docs`), utilise `POST /api/files/upload`, puis `POST /api/files/{file_id}/analyze` avec l'ID retourné.
 4. Répète avec `Excel/edudata_demo.xlsx` et `JSON/synthese_etudiants.json`. Les feuilles Excel sont exposées comme objets distincts dans l'assistant.
 5. Essaie `CSV/qualite_donnees_cas_limites.csv` pour observer les alertes de qualité.

@@ -1,0 +1,15 @@
+{
+  "name": "edudata",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "concurrently -k -n backend,frontend -c blue,green \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "dev:backend": "python -m uvicorn app:app --host 127.0.0.1 --port 8000",
+    "dev:frontend": "vite --host 127.0.0.1 --port 5173"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "vite": "^8.4.1"
+  }
+}

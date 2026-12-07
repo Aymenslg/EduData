@@ -14,3 +14,6 @@ __pycache__/
 
 # Temporary directory
 tmp/
+
+node_modules/
+dist/
