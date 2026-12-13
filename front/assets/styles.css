@@ -99,10 +99,9 @@ textarea {
   align-items: center;
   gap: 32px;
   border-bottom: 1px solid var(--line-soft);
-  background: #000000d9;
-  backdrop-filter: blur(16px);
-  position: sticky;
-  top: 0;
+  background: #000;
+  /* En-tête non collant : il ne peut jamais recouvrir le contenu. */
+  position: relative;
   z-index: 10;
 }
 
