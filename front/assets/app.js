@@ -308,23 +308,271 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closePicker();
 });
 
+/* ---------- Graphiques (SVG, dessinés à la largeur réelle du conteneur) ---------- */
+
+const SERIES = "#9a88fb"; // couleur de série validée sur le fond sombre
+const charts = new Map();
+let chartSeq = 0;
+const fmt = (v) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(v);
+const fmtAxis = (v) =>
+  Math.abs(v) >= 10000
+    ? new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 }).format(v)
+    : fmt(v);
+
+function niceStep(span, count) {
+  const raw = span / count,
+    mag = 10 ** Math.floor(Math.log10(raw)),
+    f = raw / mag;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag;
+}
+function linearTicks(lo, hi, count = 5) {
+  if (lo === hi) hi = lo + 1;
+  const step = niceStep(hi - lo, count),
+    start = Math.floor(lo / step) * step,
+    end = Math.ceil(hi / step) * step,
+    ticks = [];
+  for (let v = start; v <= end + step / 2; v += step) ticks.push(Math.round(v / step) * step);
+  return ticks;
+}
+const clip = (s, n) => (s.length > n ? s.slice(0, Math.max(1, n - 1)) + "…" : s);
+
+// Colonne/barre : extrémité de donnée arrondie (4px), base carrée sur la ligne de référence.
+function barPath(x, y, w, h, end) {
+  const r = Math.min(4, w / 2, h);
+  if (h <= 0 || w <= 0) return "";
+  if (end === "top") return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+  if (end === "bottom") return `M${x},${y}V${y + h - r}Q${x},${y + h} ${x + r},${y + h}H${x + w - r}Q${x + w},${y + h} ${x + w},${y + h - r}V${y}Z`;
+  if (end === "right") return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
+  return `M${x + w},${y}H${x + r}Q${x},${y} ${x},${y + r}V${y + h - r}Q${x},${y + h} ${x + r},${y + h}H${x + w}Z`;
+}
+
+/**
+ * Crée un graphique. rows : lignes du résultat ; options :
+ *  measures/dimensions : colonnes proposées, measure/dimension : choix initial,
+ *  type : "col" | "bar" | "line", sort : trier par valeur décroissante, limit, title, note.
+ */
+function chartMarkup(rows, opts) {
+  const id = "c" + ++chartSeq;
+  charts.set(id, { rows, ...opts });
+  const select = (name, list, value, label) =>
+    list.length > 1
+      ? `<label class="chart-select"><span>${label}</span><select data-chart-opt="${name}">${list.map((c) => `<option value="${esc(c)}" ${c === value ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label>`
+      : "";
+  const types = opts.types || [];
+  return `<figure class="chart-card" data-chart="${id}">
+    <div class="chart-head">
+      <figcaption class="chart-title"></figcaption>
+      <div class="chart-controls">
+        ${select("measure", opts.measures || [], opts.measure, "Mesure")}
+        ${select("dimension", opts.dimensions || [], opts.dimension, "Par")}
+        ${types.length > 1 ? `<div class="seg" role="group" aria-label="Type de graphique">${types.map(([t, l]) => `<button type="button" data-chart-type="${t}" aria-pressed="${t === opts.type}">${l}</button>`).join("")}</div>` : ""}
+      </div>
+    </div>
+    <div class="chart-plot"></div>
+    <div class="chart-tip" role="status" hidden></div>
+    ${opts.note ? `<p class="chart-note">${esc(opts.note)}</p>` : ""}
+  </figure>`;
+}
+
+function chartPoints(c) {
+  let pts = c.rows
+    .filter((r) => typeof r[c.measure] === "number" && Number.isFinite(r[c.measure]))
+    .map((r) => ({ label: String(r[c.dimension] ?? "—"), value: r[c.measure] }));
+  if (c.aggregate) {
+    // plusieurs lignes par catégorie : moyenne
+    const g = new Map();
+    pts.forEach((p) => g.set(p.label, [...(g.get(p.label) || []), p.value]));
+    pts = [...g].map(([label, v]) => ({ label, value: v.reduce((a, b) => a + b, 0) / v.length }));
+  }
+  if (c.sort) pts.sort((a, b) => b.value - a.value);
+  return pts.slice(0, c.limit || 24);
+}
+
+function drawChart(fig) {
+  const c = charts.get(fig.dataset.chart);
+  if (!c) return;
+  const plot = $(".chart-plot", fig),
+    W = plot.clientWidth;
+  if (!W) return;
+  const pts = chartPoints(c);
+  $(".chart-title", fig).textContent = c.title || `${c.measure}${c.dimension ? " par " + c.dimension : ""}`;
+  if (!pts.length) {
+    plot.innerHTML = '<p class="muted">Aucune valeur numérique à représenter.</p>';
+    return;
+  }
+  let type = c.type;
+  // Trop de colonnes ou libellés trop longs pour la largeur : barres horizontales.
+  const longest = Math.max(...pts.map((p) => p.label.length));
+  if (type === "col" && (pts.length > 14 || (W - 60) / pts.length < Math.min(longest, 10) * 7)) type = "bar";
+  // Le bouton actif reflète le type réellement dessiné.
+  $$("[data-chart-type]", fig).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.chartType === type)));
+  plot.innerHTML = type === "bar" ? barsSVG(pts, W) : columnsSVG(pts, W, type === "line", c.mean !== false);
+  bindHover(fig, pts);
+}
+
+function columnsSVG(pts, W, asLine, withMean) {
+  const H = 300,
+    vals = pts.map((p) => p.value),
+    lo = Math.min(0, ...vals),
+    hi = Math.max(0, ...vals),
+    ticks = linearTicks(asLine ? Math.min(...vals) : lo, asLine ? Math.max(...vals) : hi),
+    t0 = ticks[0],
+    t1 = ticks[ticks.length - 1];
+  const left = Math.max(...ticks.map((t) => fmtAxis(t).length)) * 7.2 + 16,
+    right = 16,
+    top = 28,
+    bottom = 34,
+    iw = W - left - right,
+    ih = H - top - bottom,
+    band = iw / pts.length,
+    y = (v) => top + ih - ((v - t0) / (t1 - t0)) * ih,
+    cx = (i) => left + band * (i + 0.5),
+    maxChars = Math.max(3, Math.floor(band / 7));
+  const grid = ticks
+    .map((t) => `<line class="grid" x1="${left}" x2="${W - right}" y1="${y(t)}" y2="${y(t)}"/><text class="tick" x="${left - 10}" y="${y(t)}" dy="0.32em" text-anchor="end">${esc(fmtAxis(t))}</text>`)
+    .join("");
+  const xlabels = pts
+    .map((p, i) => `<text class="tick" x="${cx(i)}" y="${H - 12}" text-anchor="middle">${esc(clip(p.label, maxChars))}</text>`)
+    .join("");
+  const imax = vals.indexOf(Math.max(...vals));
+  const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+  let marks;
+  if (asLine) {
+    const d = pts.map((p, i) => `${i ? "L" : "M"}${cx(i)},${y(p.value)}`).join("");
+    marks = `<path class="series-line" d="${d}"/>${pts.map((p, i) => `<circle class="dot" data-i="${i}" cx="${cx(i)}" cy="${y(p.value)}" r="4.5"/>`).join("")}`;
+  } else {
+    const bw = Math.min(24, band * 0.62),
+      y0 = y(0);
+    marks = pts
+      .map((p, i) => {
+        const yv = y(p.value),
+          up = p.value >= 0;
+        return `<path class="mark" data-i="${i}" d="${barPath(cx(i) - bw / 2, up ? yv : y0, bw, Math.abs(y0 - yv), up ? "top" : "bottom")}"/>`;
+      })
+      .join("");
+  }
+  // Ligne de moyenne : seulement si elle apporte quelque chose (≥ 3 points, valeurs différentes).
+  const meanLine =
+    withMean && pts.length > 2 && Math.max(...vals) - Math.min(...vals) > 1e-9
+      ? `<line class="ref" x1="${left}" x2="${W - right}" y1="${y(mean)}" y2="${y(mean)}"/><text class="ref-label" x="${W - right}" y="${y(mean) - 7}" text-anchor="end">moyenne ${esc(fmt(mean))}</text>`
+      : "";
+  const peak = `<text class="peak" x="${cx(imax)}" y="${y(vals[imax]) - 9}" text-anchor="middle">${esc(fmt(vals[imax]))}</text>`;
+  const hits = pts.map((p, i) => `<rect class="hit" data-i="${i}" x="${left + band * i}" y="${top}" width="${band}" height="${ih}"/>`).join("");
+  return `<svg width="${W}" height="${H}" role="img" aria-label="Graphique">${grid}${asLine ? meanLine + marks : marks + meanLine}${peak}${xlabels}${hits}</svg>`;
+}
+
+function barsSVG(pts, W) {
+  const row = 30,
+    top = 26,
+    labelW = Math.min(170, Math.max(...pts.map((p) => p.label.length)) * 7 + 12),
+    valueW = Math.max(...pts.map((p) => fmt(p.value).length)) * 7.5 + 14,
+    left = labelW,
+    right = valueW,
+    iw = Math.max(40, W - left - right),
+    H = top + row * pts.length + 6,
+    vals = pts.map((p) => p.value),
+    ticks = linearTicks(Math.min(0, ...vals), Math.max(0, ...vals), 4),
+    t0 = ticks[0],
+    t1 = ticks[ticks.length - 1],
+    x = (v) => left + ((v - t0) / (t1 - t0)) * iw,
+    x0 = x(0),
+    bh = 14;
+  const grid = ticks
+    .map((t) => `<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="${top - 6}" y2="${H - 6}"/><text class="tick" x="${x(t)}" y="${top - 12}" text-anchor="middle">${esc(fmtAxis(t))}</text>`)
+    .join("");
+  const marks = pts
+    .map((p, i) => {
+      const cy = top + row * i + row / 2,
+        xv = x(p.value),
+        pos = p.value >= 0;
+      return `<text class="row-label" x="${left - 12}" y="${cy}" dy="0.32em" text-anchor="end">${esc(clip(p.label, Math.floor((labelW - 12) / 7)))}</text>
+        <path class="mark" data-i="${i}" d="${barPath(pos ? x0 : xv, cy - bh / 2, Math.abs(xv - x0), bh, pos ? "right" : "left")}"/>
+        <text class="value" x="${(pos ? xv : x0) + 8}" y="${cy}" dy="0.32em">${esc(fmt(p.value))}</text>
+        <rect class="hit" data-i="${i}" x="0" y="${cy - row / 2}" width="${W}" height="${row}"/>`;
+    })
+    .join("");
+  return `<svg width="${W}" height="${H}" role="img" aria-label="Graphique">${grid}${marks}</svg>`;
+}
+
+function bindHover(fig, pts) {
+  const tip = $(".chart-tip", fig),
+    svg = $("svg", fig);
+  if (!svg) return;
+  const show = (i, ev) => {
+    $$("[data-i].mark, [data-i].dot", svg).forEach((m) => m.classList.toggle("dim", m.dataset.i !== i));
+    const p = pts[i],
+      c = charts.get(fig.dataset.chart);
+    tip.innerHTML = `<span>${esc(p.label)}</span><strong>${esc(fmt(p.value))}</strong><small>${esc(c.measure)}</small>`;
+    tip.hidden = false;
+    const box = fig.getBoundingClientRect();
+    let left = ev.clientX - box.left + 14,
+      top = ev.clientY - box.top + 14;
+    if (left + tip.offsetWidth > box.width - 8) left = ev.clientX - box.left - tip.offsetWidth - 14;
+    tip.style.left = left + "px";
+    tip.style.top = top + "px";
+  };
+  const hide = () => {
+    tip.hidden = true;
+    $$(".dim", svg).forEach((m) => m.classList.remove("dim"));
+  };
+  $$(".hit", svg).forEach((h) => {
+    h.addEventListener("mousemove", (ev) => show(h.dataset.i, ev));
+    h.addEventListener("mouseleave", hide);
+  });
+}
+
+function drawCharts(root = document) {
+  $$("[data-chart]", root).forEach(drawChart);
+}
+
+// Contrôles des graphiques (mesure, dimension, type).
+document.addEventListener("change", (e) => {
+  const sel = e.target.closest("[data-chart-opt]");
+  if (!sel) return;
+  const fig = sel.closest("[data-chart]");
+  charts.get(fig.dataset.chart)[sel.dataset.chartOpt] = sel.value;
+  drawChart(fig);
+});
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-chart-type]");
+  if (!btn) return;
+  const fig = btn.closest("[data-chart]");
+  charts.get(fig.dataset.chart).type = btn.dataset.chartType;
+  drawChart(fig);
+});
+// Dessine les graphiques dès qu'ils apparaissent dans la page, et à chaque redimensionnement.
+new MutationObserver((records) => {
+  if (records.some((r) => [...r.addedNodes].some((n) => n.nodeType === 1 && (n.matches?.("[data-chart]") || n.querySelector?.("[data-chart]")))))
+    requestAnimationFrame(() => drawCharts());
+}).observe(document.body, { childList: true, subtree: true });
+let resizeTimer;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => drawCharts(), 120);
+});
+
 function makeChart(rows) {
   if (!rows?.length) return "";
   const keys = Object.keys(rows[0] || {}),
     numeric = keys.filter((k) => rows.some((r) => typeof r[k] === "number"));
   if (!numeric.length) return "";
-  let dimension = keys.find((k) => !numeric.includes(k));
-  if (!dimension && keys.length > 1) dimension = keys[0];
-  const measure = numeric.find((k) => k !== dimension) || numeric[0];
-  const points = rows
-    .slice(0, 12)
-    .map((r) => ({
-      label: dimension ? String(r[dimension] ?? "—") : String(r[measure] ?? ""),
-      value: Number(r[measure]) || 0,
-    }));
-  const max = Math.max(...points.map((p) => Math.abs(p.value)), 1);
-  return `<div class="chart-card"><p class="chart-title">${esc(measure)}${dimension ? " par " + esc(dimension) : ""}</p><div class="bars">${points.map((p) => `<div class="bar-row"><span title="${esc(p.label)}">${esc(p.label.length > 18 ? p.label.slice(0, 18) + "…" : p.label)}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.max(2, (Math.abs(p.value) / max) * 100)}%"></div></div><strong>${esc(pretty(p.value))}</strong></div>`).join("")}</div></div>`;
+  const nonNumeric = keys.filter((k) => !numeric.includes(k));
+  const dimension = nonNumeric[0] || keys.find((k) => k !== numeric[0]) || numeric[0];
+  // Une colonne d'effectifs (nombre_, count…) n'est pas la mesure par défaut.
+  const measures = numeric.filter((k) => k !== dimension);
+  const measure = measures.find((k) => !/^(nombre|nb|count|effectif)/i.test(k)) || measures[0] || numeric[0];
+  const ordered = /date|mois|annee|année|cohorte|semestre|periode|période|jour/i.test(dimension);
+  return chartMarkup(rows, {
+    measure,
+    dimension,
+    measures,
+    dimensions: keys.filter((k) => k !== measure),
+    type: ordered ? "line" : rows.length > 14 ? "bar" : "col",
+    types: [["col", "Colonnes"], ["bar", "Barres"], ["line", "Ligne"]],
+    note: rows.length > 24 ? `24 premières lignes sur ${rows.length} représentées.` : "",
+  });
 }
+
 function resultMarkup(result) {
   if (!result.data_executed)
     return `<div class="panel results-panel"><div class="empty-state"><div class="empty-icon">!</div><h2>Analyse non exécutée</h2><p>${esc(result.notice || result.answer || "Aucun résultat exploitable.")}</p>${result.plan ? `<details class="details"><summary>Plan proposé</summary><pre>${esc(JSON.stringify(result.plan, null, 2))}</pre></details>` : ""}</div></div>`;
@@ -546,6 +794,31 @@ function renderVisualization() {
   root.innerHTML = `<section class="panel form-panel"><div class="section-heading"><div><h2>Analyse descriptive</h2><p>Calculez les statistiques et distributions d’un fichier tabulaire.</p></div></div><div class="form-grid"><div class="wide"><label class="field-label" for="viz-file">Fichier à analyser</label><select id="viz-file">${files.length ? files.map((f) => `<option value="${esc(f.id)}" ${state.activeFile === f.id ? "selected" : ""}>${esc(f.filename)}</option>`).join("") : '<option value="">Aucun fichier tabulaire importé</option>'}</select></div></div><button class="btn" id="analyze-selected" ${files.length ? "" : "disabled"} style="margin-top:15px">▥ Calculer les statistiques</button></section><div id="analysis-output">${state.analysis ? analysisMarkup(state.analysis) : '<section class="panel results-panel" style="min-height:300px;margin-top:18px"><div class="empty-state"><div class="empty-icon">▥</div><h2>Aucune analyse affichée</h2><p>Sélectionnez un fichier et calculez ses statistiques descriptives.</p></div></section>'}</div>`;
   $("#analyze-selected").addEventListener("click", analyzeSelected);
 }
+// Distributions : une colonne d'identifiants (une valeur par ligne) ne se représente pas.
+function categoriesMarkup(categories) {
+  const shown = categories.filter(([, values]) => {
+    const counts = Object.values(values);
+    return counts.length > 1 && counts.some((v) => v > 1);
+  });
+  const hidden = categories.length - shown.length;
+  if (!shown.length) return "";
+  return `<section class="panel form-panel" style="margin-top:14px"><div class="section-heading"><div><h2>Distributions catégorielles</h2><p>Nombre de lignes par valeur${hidden ? ` · ${hidden} colonne(s) d’identifiants masquée(s)` : ""}</p></div></div>${shown
+    .map(([name, values]) => {
+      const rows = Object.entries(values).map(([label, count]) => ({ [name]: label, effectif: count }));
+      return chartMarkup(rows, {
+        measure: "effectif",
+        dimension: name,
+        type: rows.length > 8 ? "bar" : "col",
+        types: [["col", "Colonnes"], ["bar", "Barres"]],
+        sort: true,
+        mean: false,
+        limit: 15,
+        title: `Effectif par ${name}`,
+        note: rows.length > 15 ? `15 valeurs les plus fréquentes sur ${rows.length}.` : "",
+      });
+    })
+    .join("")}</section>`;
+}
 function analysisMarkup(a) {
   const stats = Object.entries(a.numeric_statistics || {});
   const categories = Object.entries(a.categorical_distributions || {});
@@ -565,23 +838,7 @@ function analysisMarkup(a) {
           )
           .join("")}</div></section>`,
     )
-    .join("")}${
-    categories.length
-      ? `<section class="panel form-panel" style="margin-top:14px"><h2 class="panel-title">Distributions catégorielles</h2>${categories
-          .map(([name, values]) => {
-            const entries = Object.entries(values),
-              max = Math.max(...entries.map(([, v]) => v), 1);
-            return `<div class="chart-card"><p class="chart-title">${esc(name)}</p><div class="bars">${entries
-              .slice(0, 12)
-              .map(
-                ([label, value]) =>
-                  `<div class="bar-row"><span>${esc(label)}</span><div class="bar-track"><div class="bar-fill" style="width:${(value / max) * 100}%"></div></div><strong>${pretty(value)}</strong></div>`,
-              )
-              .join("")}</div></div>`;
-          })
-          .join("")}</section>`
-      : ""
-  }${(a.warnings || []).length ? `<section class="panel form-panel" style="margin-top:14px"><h2 class="panel-title">À vérifier</h2>${a.warnings.map((w) => `<div class="warning-box">${esc(w)}</div>`).join("")}</section>` : ""}`;
+    .join("")}${categoriesMarkup(categories)}${(a.warnings || []).length ? `<section class="panel form-panel" style="margin-top:14px"><h2 class="panel-title">À vérifier</h2>${a.warnings.map((w) => `<div class="warning-box">${esc(w)}</div>`).join("")}</section>` : ""}`;
 }
 async function analyzeSelected() {
   const id = $("#viz-file").value;

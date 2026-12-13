@@ -5,6 +5,7 @@
 - Page Assistant recentrée sur un composeur unique : sélection des bases et fichiers par menus, suggestions de questions, ligne d'état des sources et résultats affichés en dessous.
 - Le rafraîchissement automatique ne réinitialise plus la question en cours de saisie.
 - Polices embarquées localement dans `front/assets/fonts/`.
+- Nouveaux graphiques SVG : axes gradués, colonnes fines arrondies, ligne de moyenne, info-bulle au survol, choix de la mesure, de la dimension et du type (colonnes, barres, ligne). Les colonnes d'identifiants ne sont plus tracées dans les distributions.
 
 ## Architecture pédagogique - 2026-11-23
 - Séparation des dossiers principaux : `front/` pour l'interface Streamlit, `ia/` pour la planification Ollama/JSON, `backend/` pour l'API et les traitements.
