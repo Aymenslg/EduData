@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## Nouvelle interface — 2026-12-13
+- Refonte visuelle du front : fond noir, anneau décoratif, titres serif (Newsreader) avec accent lavande, navigation espacée et pastille d'état de l'API.
+- Page Assistant recentrée sur un composeur unique : sélection des bases et fichiers par menus, suggestions de questions, ligne d'état des sources et résultats affichés en dessous.
+- Le rafraîchissement automatique ne réinitialise plus la question en cours de saisie.
+- Polices embarquées localement dans `front/assets/fonts/`.
+
 ## Architecture pédagogique - 2026-11-23
 - Séparation des dossiers principaux : `front/` pour l'interface Streamlit, `ia/` pour la planification Ollama/JSON, `backend/` pour l'API et les traitements.
 - Conservation de `app.py` comme point d'entrée simple afin de garder la commande Streamlit existante.
