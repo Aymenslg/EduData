@@ -42,7 +42,7 @@ const pages = {
 };
 const SUGGESTIONS = [
   ["Moyenne des notes par département", "Compare la moyenne des notes par département."],
-  ["Taux de présence par mois", "Montre le taux de présence moyen par mois."],
+  ["Taux de présence par cohorte", "Montre le taux de présence moyen par cohorte."],
   ["Top 10 des étudiants", "Quels sont les 10 étudiants qui ont les meilleures notes ?"],
 ];
 const PLAY_ICON =
