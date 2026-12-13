@@ -3,16 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101722">
+  <meta name="theme-color" content="#000000">
   <title>EduData — Intelligence éducative</title>
   <link rel="icon" type="image/png" href="/assets/edudata-circle-icon.png?v=2">
-  <link rel="stylesheet" href="/assets/styles.css?v=4">
+  <link rel="preload" href="/assets/fonts/newsreader-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/styles.css?v=5">
   <script src="/assets/app.js" type="module"></script>
 </head>
 <body>
-  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <div class="orbit" aria-hidden="true"></div>
   <header class="topbar">
-    <a class="brand" href="#assistant" aria-label="EduData, accueil"><img class="brand-logo" src="/assets/edudata-circle-logo-transparent.png?v=3" alt="EduData — moteur analytique"></a>
+    <a class="brand" href="#assistant" data-page="assistant" aria-label="EduData, accueil">
+      <img class="brand-mark" src="/assets/edudata-mark.png" alt="">
+      <span>EDUDATA</span>
+    </a>
     <nav class="nav" aria-label="Navigation principale">
       <button class="nav-link active" data-page="assistant">Assistant</button>
       <button class="nav-link" data-page="sources">Sources</button>
@@ -20,19 +25,18 @@
       <button class="nav-link" data-page="visualization">Visualisation</button>
       <button class="nav-link" data-page="system">Système</button>
     </nav>
-    <div class="api-status"><i></i><span>Vérification API</span></div>
+    <div class="api-status" role="status"><i></i><span>Vérification…</span></div>
     <button class="mobile-menu" aria-label="Ouvrir le menu">☰</button>
   </header>
-  <main class="shell">
-    <div class="api-offline-message error-box" id="api-offline-message" role="status" hidden>Le serveur est injoignable. Vérifiez que le backend est lancé.</div>
+  <main class="shell" id="shell">
     <div class="page-heading">
-      <p class="eyebrow" id="eyebrow">01 · MOTEUR ANALYTIQUE</p>
-      <h1 id="page-title">Assistant IA</h1>
-      <p class="page-subtitle" id="page-subtitle">Interrogez vos données en langage naturel.</p>
+      <p class="eyebrow" id="eyebrow">Moteur analytique</p>
+      <h1 id="page-title">Posez une question à <em>vos données</em></h1>
+      <p class="page-subtitle" id="page-subtitle"></p>
     </div>
+    <div class="api-offline-message error-box" id="api-offline-message" role="status" hidden>Le serveur est injoignable. Vérifiez que le backend est lancé.</div>
     <div id="page-content"></div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </main>
-  <footer class="footer"><span>EDUDATA INTELLIGENCE</span><span>Analyse locale · données sous votre contrôle</span></footer>
 </body>
 </html>
